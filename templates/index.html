@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub 練習アカウント リセットツール</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', 'Meiryo', sans-serif; background: #f0f2f5; color: #333; }
+
+  header {
+    background: #24292e; color: #fff; padding: 14px 24px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 600; }
+  header span { font-size: 1.4rem; }
+
+  .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+
+  /* タブ */
+  .tabs { display: flex; gap: 4px; margin-bottom: 0; }
+  .tab-btn {
+    padding: 9px 20px; border: none; border-radius: 8px 8px 0 0;
+    cursor: pointer; font-size: 0.9rem; background: #dde1e7; color: #555;
+    transition: background 0.15s;
+  }
+  .tab-btn.active { background: #fff; color: #24292e; font-weight: 600; }
+
+  .card {
+    background: #fff; border-radius: 0 8px 8px 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08); padding: 24px;
+  }
+
+  /* ─── PAT設定タブ ─── */
+  .token-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .token-item {
+    border: 1px solid #e1e4e8; border-radius: 6px; padding: 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .token-item label { font-size: 0.85rem; font-weight: 600; color: #555; }
+  .token-status { font-size: 0.8rem; }
+  .token-status.ok { color: #28a745; }
+  .token-status.ng { color: #cb2431; }
+  .token-row { display: flex; gap: 6px; }
+  .token-row input {
+    flex: 1; padding: 6px 10px; border: 1px solid #d1d5da; border-radius: 4px;
+    font-size: 0.85rem; font-family: monospace;
+  }
+  .btn-save {
+    padding: 6px 14px; background: #0366d6; color: #fff;
+    border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem;
+    white-space: nowrap;
+  }
+  .btn-save:hover { background: #0256b9; }
+
+  /* ─── リセットタブ ─── */
+  .step-bar {
+    display: flex; gap: 0; margin-bottom: 20px; border: 1px solid #e1e4e8; border-radius: 6px; overflow: hidden;
+  }
+  .step {
+    flex: 1; text-align: center; padding: 10px; font-size: 0.82rem; color: #888;
+    background: #f6f8fa; border-right: 1px solid #e1e4e8;
+  }
+  .step:last-child { border-right: none; }
+  .step.active { background: #0366d6; color: #fff; font-weight: 600; }
+  .step.done { background: #e6f4ea; color: #28a745; }
+
+  /* アカウント選択 */
+  .account-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .account-chip {
+    display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+    border: 1.5px solid #e1e4e8; border-radius: 6px; cursor: pointer;
+    font-size: 0.85rem; transition: border-color 0.15s, background 0.15s;
+    user-select: none;
+  }
+  .account-chip input { margin: 0; }
+  .account-chip.checked { border-color: #0366d6; background: #f0f7ff; }
+
+  .btn-primary {
+    padding: 9px 22px; background: #0366d6; color: #fff;
+    border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem; font-weight: 600;
+  }
+  .btn-primary:hover:not(:disabled) { background: #0256b9; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-danger {
+    padding: 9px 22px; background: #cb2431; color: #fff;
+    border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem; font-weight: 600;
+  }
+  .btn-danger:hover:not(:disabled) { background: #a61c27; }
+  .btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* リポジトリ一覧 */
+  .account-section { margin-bottom: 20px; }
+  .account-section h3 {
+    font-size: 0.9rem; color: #24292e; margin-bottom: 8px;
+    padding-bottom: 6px; border-bottom: 1px solid #e1e4e8;
+  }
+  .error-msg { color: #cb2431; font-size: 0.85rem; padding: 8px; background: #fff5f5; border-radius: 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th { background: #f6f8fa; text-align: left; padding: 8px 10px; border: 1px solid #e1e4e8; color: #555; }
+  td { padding: 7px 10px; border: 1px solid #e1e4e8; vertical-align: middle; }
+  tr:hover td { background: #f9fafb; }
+
+  .badge-private { background: #ffd33d; color: #24292e; font-size: 0.75rem; padding: 2px 6px; border-radius: 10px; }
+  .badge-public { background: #e1e4e8; color: #555; font-size: 0.75rem; padding: 2px 6px; border-radius: 10px; }
+
+  .op-checks { display: flex; gap: 10px; flex-wrap: wrap; }
+  .op-check { display: flex; align-items: center; gap: 4px; font-size: 0.82rem; cursor: pointer; }
+  .op-check input[type=checkbox] { margin: 0; }
+
+  /* 操作ボタン行 */
+  .action-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+
+  /* 一括選択 */
+  .bulk-bar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .btn-sm {
+    padding: 5px 12px; font-size: 0.8rem; border: 1px solid #d1d5da;
+    border-radius: 4px; cursor: pointer; background: #fff;
+  }
+  .btn-sm:hover { background: #f3f4f6; }
+
+  /* 操作種別チェック */
+  .op-selector {
+    background: #f6f8fa; border: 1px solid #e1e4e8; border-radius: 6px;
+    padding: 12px 16px; margin-bottom: 16px;
+  }
+  .op-selector h4 { font-size: 0.85rem; margin-bottom: 8px; color: #555; }
+  .op-options { display: flex; gap: 20px; flex-wrap: wrap; }
+  .op-option { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.88rem; }
+  .op-option input { margin: 0; }
+
+  /* 進捗 */
+  #progress-section { margin-top: 20px; }
+  .progress-bar-wrap { background: #e1e4e8; border-radius: 4px; height: 10px; margin: 8px 0 16px; overflow: hidden; }
+  .progress-bar { height: 100%; background: #0366d6; border-radius: 4px; transition: width 0.3s; }
+
+  .result-table table { font-size: 0.83rem; }
+  .result-ok { color: #28a745; }
+  .result-err { color: #cb2431; }
+
+  .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid #ccc; border-top-color: #0366d6;
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .hidden { display: none !important; }
+
+  /* 警告ダイアログ */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    display: flex; align-items: center; justify-content: center; z-index: 100;
+  }
+  .modal {
+    background: #fff; border-radius: 10px; padding: 28px; max-width: 440px; width: 90%;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+  }
+  .modal h2 { color: #cb2431; margin-bottom: 12px; font-size: 1.1rem; }
+  .modal p { font-size: 0.9rem; margin-bottom: 6px; line-height: 1.6; }
+  .modal ul { font-size: 0.87rem; margin: 8px 0 16px 20px; }
+  .modal-btns { display: flex; gap: 10px; justify-content: flex-end; }
+  .btn-cancel { padding: 8px 18px; border: 1px solid #d1d5da; border-radius: 6px; background: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<header>
+  <span>🐙</span>
+  <h1>GitHub 練習アカウント リセットツール</h1>
+</header>
+
+<div class="container">
+  <!-- タブ -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('reset')">🔄 リセット操作</button>
+    <button class="tab-btn" onclick="switchTab('tokens')">🔑 PAT設定</button>
+  </div>
+
+  <!-- ═══ リセット操作タブ ═══ -->
+  <div id="tab-reset" class="card">
+
+    <!-- ステップバー -->
+    <div class="step-bar">
+      <div class="step active" id="step1">① アカウント選択</div>
+      <div class="step" id="step2">② リポジトリ確認・操作選択</div>
+      <div class="step" id="step3">③ 実行・結果確認</div>
+    </div>
+
+    <!-- STEP 1: アカウント選択 -->
+    <div id="section-accounts">
+      <p style="font-size:0.88rem;color:#555;margin-bottom:12px;">リセットするアカウントを選択してください</p>
+      <div class="account-grid" id="account-grid">
+        {% for account in accounts %}
+        <label class="account-chip" id="chip-{{ account }}">
+          <input type="checkbox" name="account" value="{{ account }}"
+                 onchange="toggleChip('{{ account }}')">
+          {{ account }}
+        </label>
+        {% endfor %}
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <button class="btn-sm" onclick="selectAll()">すべて選択</button>
+        <button class="btn-sm" onclick="deselectAll()">すべて解除</button>
+      </div>
+      <button class="btn-primary" onclick="loadRepos()" id="btn-load">リポジトリを取得 →</button>
+    </div>
+
+    <!-- STEP 2: リポジトリ一覧 -->
+    <div id="section-repos" class="hidden">
+      <div class="op-selector">
+        <h4>実行する操作を選択（全リポジトリに適用）</h4>
+        <div class="op-options">
+          <label class="op-option">
+            <input type="checkbox" id="op-delete" value="delete_repo">
+            🗑️ リポジトリを削除
+          </label>
+          <label class="op-option">
+            <input type="checkbox" id="op-reset" value="reset_history">
+            🔁 コミット履歴をリセット
+          </label>
+          <label class="op-option">
+            <input type="checkbox" id="op-collab" value="remove_collabs">
+            👥 Collaboratorを削除
+          </label>
+        </div>
+      </div>
+
+      <div id="repos-container"></div>
+
+      <div class="action-bar">
+        <button class="btn-sm" onclick="backToAccounts()">← 戻る</button>
+        <button class="btn-danger" onclick="confirmExecute()" id="btn-execute">選択した操作を実行</button>
+        <span id="selected-count" style="font-size:0.85rem;color:#555;"></span>
+      </div>
+    </div>
+
+    <!-- STEP 3: 進捗・結果 -->
+    <div id="section-progress" class="hidden">
+      <div id="progress-section">
+        <p id="progress-label" style="font-size:0.88rem;color:#555;">実行中...</p>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+        </div>
+        <div id="result-container"></div>
+      </div>
+      <div class="action-bar" id="done-bar" style="display:none;">
+        <button class="btn-primary" onclick="resetAll()">🔄 最初に戻る</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ PAT設定タブ ═══ -->
+  <div id="tab-tokens" class="card hidden">
+    <p style="font-size:0.88rem;color:#555;margin-bottom:16px;">
+      各アカウントの Personal Access Token（PAT）を設定してください。<br>
+      PAT は GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic) から生成できます。<br>
+      必要な権限：<code>repo</code>、<code>delete_repo</code>
+    </p>
+    <div class="token-grid" id="token-grid">
+      <!-- JS で生成 -->
+    </div>
+  </div>
+</div>
+
+<!-- 確認ダイアログ -->
+<div class="modal-overlay hidden" id="modal-overlay">
+  <div class="modal">
+    <h2>⚠️ 実行確認</h2>
+    <p>以下の操作を実行します。この操作は<strong>元に戻せません</strong>。</p>
+    <ul id="modal-ops-list"></ul>
+    <p>対象リポジトリ数: <strong id="modal-repo-count">0</strong></p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">キャンセル</button>
+      <button class="btn-danger" onclick="doExecute()">実行する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── タブ切替 ───
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', (i === 0 && tab === 'reset') || (i === 1 && tab === 'tokens'));
+  });
+  document.getElementById('tab-reset').classList.toggle('hidden', tab !== 'reset');
+  document.getElementById('tab-tokens').classList.toggle('hidden', tab !== 'tokens');
+  if (tab === 'tokens') loadTokenStatus();
+}
+
+// ─── PAT設定 ───
+const ACCOUNTS = {{ accounts | tojson }};
+
+function loadTokenStatus() {
+  fetch('/api/tokens').then(r => r.json()).then(data => {
+    const grid = document.getElementById('token-grid');
+    grid.innerHTML = '';
+    ACCOUNTS.forEach(acc => {
+      const status = data[acc] || '未設定';
+      const isOk = status === '設定済み';
+      grid.insertAdjacentHTML('beforeend', `
+        <div class="token-item">
+          <label>${acc}</label>
+          <span class="token-status ${isOk ? 'ok' : 'ng'}">${isOk ? '✅ 設定済み' : '❌ 未設定'}</span>
+          <div class="token-row">
+            <input type="password" id="pat-${acc}" placeholder="ghp_..." autocomplete="off">
+            <button class="btn-save" onclick="saveToken('${acc}')">保存</button>
+          </div>
+        </div>
+      `);
+    });
+  });
+}
+
+function saveToken(account) {
+  const val = document.getElementById(`pat-${account}`).value.trim();
+  if (!val) { alert('PATを入力してください'); return; }
+  fetch('/api/tokens', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({account, token: val})
+  }).then(r => r.json()).then(d => {
+    if (d.error) { alert('エラー: ' + d.error); return; }
+    loadTokenStatus();
+    document.getElementById(`pat-${account}`).value = '';
+  });
+}
+
+// ─── アカウント選択 ───
+function toggleChip(account) {
+  const cb = document.querySelector(`input[value="${account}"]`);
+  document.getElementById(`chip-${account}`).classList.toggle('checked', cb.checked);
+}
+function selectAll() {
+  ACCOUNTS.forEach(a => {
+    document.querySelector(`input[value="${a}"]`).checked = true;
+    document.getElementById(`chip-${a}`).classList.add('checked');
+  });
+}
+function deselectAll() {
+  ACCOUNTS.forEach(a => {
+    document.querySelector(`input[value="${a}"]`).checked = false;
+    document.getElementById(`chip-${a}`).classList.remove('checked');
+  });
+}
+
+// ─── リポジトリ取得 ───
+let repoData = {};  // {account: [{name, private, collaborators}]}
+
+function loadRepos() {
+  const selected = [...document.querySelectorAll('input[name=account]:checked')].map(c => c.value);
+  if (selected.length === 0) { alert('アカウントを選択してください'); return; }
+
+  const btn = document.getElementById('btn-load');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> 取得中...';
+
+  fetch('/api/repos', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({accounts: selected})
+  }).then(r => r.json()).then(data => {
+    repoData = data;
+    renderRepos(data);
+    setStep(2);
+    btn.disabled = false;
+    btn.textContent = 'リポジトリを取得 →';
+  }).catch(() => {
+    alert('取得中にエラーが発生しました');
+    btn.disabled = false;
+    btn.textContent = 'リポジトリを取得 →';
+  });
+}
+
+function renderRepos(data) {
+  const container = document.getElementById('repos-container');
+  container.innerHTML = '';
+  let totalRepos = 0;
+
+  for (const [account, info] of Object.entries(data)) {
+    const section = document.createElement('div');
+    section.className = 'account-section';
+
+    if (info.error) {
+      section.innerHTML = `<h3>👤 ${account}</h3><p class="error-msg">❌ ${info.error}</p>`;
+      container.appendChild(section);
+      continue;
+    }
+
+    const repos = info.repos || [];
+    totalRepos += repos.length;
+
+    let rows = repos.map(repo => `
+      <tr>
+        <td>${repo.name}</td>
+        <td><span class="${repo.private ? 'badge-private' : 'badge-public'}">${repo.private ? 'Private' : 'Public'}</span></td>
+        <td>${repo.collaborators.length > 0 ? repo.collaborators.join(', ') : '−'}</td>
+      </tr>
+    `).join('');
+
+    section.innerHTML = `
+      <h3>👤 ${account} <span style="font-weight:normal;color:#888;font-size:0.82rem;">(${repos.length} リポジトリ)</span></h3>
+      ${repos.length === 0
+        ? '<p style="color:#888;font-size:0.85rem;padding:8px;">リポジトリなし</p>'
+        : `<table>
+            <thead><tr><th>リポジトリ名</th><th>公開設定</th><th>Collaborators</th></tr></thead>
+            <tbody>${rows}</tbody>
+           </table>`}
+    `;
+    container.appendChild(section);
+  }
+}
+
+function backToAccounts() {
+  setStep(1);
+}
+
+// ─── 実行確認 ───
+function confirmExecute() {
+  const ops = getSelectedOps();
+  if (ops.length === 0) { alert('操作を1つ以上選択してください'); return; }
+
+  const tasks = buildTasks();
+  if (tasks.length === 0) { alert('対象リポジトリがありません'); return; }
+
+  const opLabels = {
+    delete_repo: '🗑️ リポジトリを削除',
+    reset_history: '🔁 コミット履歴をリセット',
+    remove_collabs: '👥 Collaboratorを削除',
+  };
+
+  const list = document.getElementById('modal-ops-list');
+  list.innerHTML = ops.map(op => `<li>${opLabels[op]}</li>`).join('');
+  document.getElementById('modal-repo-count').textContent = tasks.length;
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+function getSelectedOps() {
+  return ['op-delete', 'op-reset', 'op-collab']
+    .filter(id => document.getElementById(id).checked)
+    .map(id => document.getElementById(id).value);
+}
+
+function buildTasks() {
+  const ops = getSelectedOps();
+  const tasks = [];
+  for (const [account, info] of Object.entries(repoData)) {
+    if (!info.repos) continue;
+    for (const repo of info.repos) {
+      tasks.push({account, repo: repo.name, ops});
+    }
+  }
+  return tasks;
+}
+
+// ─── 実行 ───
+async function doExecute() {
+  closeModal();
+  const tasks = buildTasks();
+  setStep(3);
+
+  const resultContainer = document.getElementById('result-container');
+  resultContainer.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:0.83rem;"><thead><tr style="background:#f6f8fa;"><th style="border:1px solid #e1e4e8;padding:7px 10px;">アカウント</th><th style="border:1px solid #e1e4e8;padding:7px 10px;">リポジトリ</th><th style="border:1px solid #e1e4e8;padding:7px 10px;">結果</th></tr></thead><tbody id="result-tbody"></tbody></table>';
+  const tbody = document.getElementById('result-tbody');
+
+  const BATCH = 3;  // 並列数
+  let done = 0;
+
+  for (let i = 0; i < tasks.length; i += BATCH) {
+    const batch = tasks.slice(i, i + BATCH);
+    const res = await fetch('/api/execute', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({tasks: batch})
+    }).then(r => r.json());
+
+    for (const item of res) {
+      done++;
+      const pct = Math.round((done / tasks.length) * 100);
+      document.getElementById('progress-bar').style.width = pct + '%';
+      document.getElementById('progress-label').textContent = `実行中... (${done}/${tasks.length})`;
+
+      let opsHtml = '';
+      if (item.error) {
+        opsHtml = `<span class="result-err">❌ ${item.error}</span>`;
+      } else {
+        opsHtml = Object.values(item.ops || {})
+          .map(v => `<div class="${v.startsWith('✅') ? 'result-ok' : 'result-err'}">${v}</div>`)
+          .join('');
+      }
+      tbody.insertAdjacentHTML('beforeend', `
+        <tr>
+          <td style="border:1px solid #e1e4e8;padding:7px 10px;">${item.account}</td>
+          <td style="border:1px solid #e1e4e8;padding:7px 10px;font-family:monospace;">${item.repo}</td>
+          <td style="border:1px solid #e1e4e8;padding:7px 10px;">${opsHtml}</td>
+        </tr>
+      `);
+    }
+  }
+
+  document.getElementById('progress-label').textContent = `✅ 完了 (${tasks.length}件)`;
+  document.getElementById('done-bar').style.display = 'flex';
+}
+
+// ─── ステップ管理 ───
+function setStep(n) {
+  document.getElementById('section-accounts').classList.toggle('hidden', n !== 1);
+  document.getElementById('section-repos').classList.toggle('hidden', n !== 2);
+  document.getElementById('section-progress').classList.toggle('hidden', n !== 3);
+
+  [1, 2, 3].forEach(i => {
+    const el = document.getElementById(`step${i}`);
+    el.classList.toggle('active', i === n);
+    el.classList.toggle('done', i < n);
+  });
+}
+
+function resetAll() {
+  setStep(1);
+  repoData = {};
+  document.getElementById('repos-container').innerHTML = '';
+  document.getElementById('result-container').innerHTML = '';
+  document.getElementById('progress-bar').style.width = '0%';
+  document.getElementById('progress-label').textContent = '実行中...';
+  document.getElementById('done-bar').style.display = 'none';
+  ['op-delete', 'op-reset', 'op-collab'].forEach(id => document.getElementById(id).checked = false);
+}
+</script>
+</body>
+</html>
